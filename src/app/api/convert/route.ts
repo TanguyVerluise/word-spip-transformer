@@ -8,7 +8,6 @@ export async function POST(req: NextRequest) {
   try {
     const form = await req.formData();
     const file = form.get("file");
-    const numeroter = form.get("numeroter") === "true";
 
     if (!file || typeof file === "string") {
       return NextResponse.json(
@@ -35,9 +34,7 @@ export async function POST(req: NextRequest) {
     }
 
     const buffer = await file.arrayBuffer();
-    const result = await convertDocxToSpip(buffer, {
-      numeroterParagraphes: numeroter,
-    });
+    const result = await convertDocxToSpip(buffer);
 
     return NextResponse.json({
       spip: result.spip,

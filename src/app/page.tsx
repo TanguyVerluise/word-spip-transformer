@@ -15,7 +15,6 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<ConvertResponse | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [numeroter, setNumeroter] = useState(false);
   const [copied, setCopied] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -43,7 +42,6 @@ export default function Home() {
       try {
         const fd = new FormData();
         fd.append("file", file);
-        fd.append("numeroter", String(numeroter));
         const res = await fetch("/api/convert", { method: "POST", body: fd });
         const data: ConvertResponse = await res.json();
         setResult(data);
@@ -53,7 +51,7 @@ export default function Home() {
         setLoading(false);
       }
     },
-    [numeroter]
+    []
   );
 
   const onDrop = useCallback(
@@ -153,24 +151,6 @@ export default function Home() {
             (Fichier ▸ Enregistrer sous ▸ « Document Word (.docx) »).
           </span>
         </p>
-
-        {/* Options */}
-        <label className="mt-4 flex items-start gap-3 text-sm text-neutral-700 dark:text-neutral-300">
-          <input
-            type="checkbox"
-            checked={numeroter}
-            onChange={(e) => setNumeroter(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-neutral-300"
-          />
-          <span>
-            <span className="font-medium">Numéroter automatiquement les paragraphes</span>
-            <span className="mt-0.5 block text-neutral-500">
-              Ajoute « 1. », « 2. », « 3. »… devant chaque paragraphe de texte d&apos;au
-              moins 6 mots (utile pour pouvoir citer un passage par son numéro). À
-              laisser décoché dans le doute.
-            </span>
-          </span>
-        </label>
 
         {/* État */}
         {loading && (

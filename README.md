@@ -23,11 +23,11 @@ prêt à **copier-coller** dans le CMS (bouton « Copier » + export `.txt`).
 | Style/couleur « Html » (turquoise) | `<html>texte</html>` |
 | Style « Liste » / puces (numPr) | `- texte` |
 | Notes de bas de page / fin | `[[texte]]` (l'italique des notes → `{...}`) |
-| Liens hypertexte | `[ancre->url]` (ou `[ancre->#signet]` pour une ancre interne) |
+| Liens hypertexte internes (diploweb.com, ancres, relatifs) | `[ancre->url]` (raccourci SPIP, même onglet) |
+| Liens hypertexte externes (autre domaine) | `<a href="url" class="spip_out" target="_blank" rel="noopener">texte</a>` (nouvel onglet) |
 | Tableaux | `\|cellule \|cellule \|` + lignes vides avant/après ; `\|` littéral → `<html>\|</html>` |
 | Images | `<IMGn\|left>` (placeholder, n = ordre d'apparition) |
 | Style « Lien en code SPIP » | laissé tel quel (code SPIP déjà saisi) |
-| Numérotation (option) | préfixe `n.  ` sur les paragraphes Normal de plus de 5 mots |
 
 ### Fidélité au comportement de la macro
 

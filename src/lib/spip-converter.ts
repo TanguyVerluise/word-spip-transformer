@@ -20,7 +20,6 @@
  *  - liens hypertexte   -> [ancre->url]  (ou [ancre->#signet])
  *  - tableaux           -> |cell |cell |  (avec lignes vides avant/apres)
  *  - images             -> <IMGn|left>
- *  - (option) numerotation des paragraphes Normal de plus de 5 mots : "n.  "
  *
  * Les guillemets ne sont PAS convertis (spip_guil est commente dans la macro d'origine).
  */
@@ -28,11 +27,6 @@
 import JSZip from "jszip";
 import { DOMParser } from "@xmldom/xmldom";
 import type { Element as XmlElement, Node as XmlNode } from "@xmldom/xmldom";
-
-export interface ConvertOptions {
-  /** Numerote les paragraphes de style Normal de plus de 5 mots (defaut: false) */
-  numeroterParagraphes?: boolean;
-}
 
 export interface ConvertResult {
   spip: string;
@@ -107,6 +101,32 @@ function colorSemantic(hex: string | null | undefined): "code" | "html" | null {
   if (h === "008080") return "html"; // wdTeal
   if (GRAY_SET.has(h)) return "code"; // wdGray50 et nuances de gris
   return null;
+}
+
+// ---------------------------------------------------------------------------
+// Liens externes (ouverture dans un nouvel onglet)
+// ---------------------------------------------------------------------------
+
+/** Domaine considere comme interne (ses liens restent en raccourci SPIP, meme onglet). */
+const INTERNAL_DOMAIN = "diploweb.com";
+
+/**
+ * Un lien est "externe" s'il pointe vers un domaine autre que INTERNAL_DOMAIN.
+ * Les ancres (#...), liens relatifs et schemas non http(s) (mailto:, tel:...) sont internes.
+ */
+function isExternalUrl(url: string): boolean {
+  if (!url) return false;
+  const u = url.trim();
+  if (u.startsWith("#") || u.startsWith("/")) return false; // ancre / relatif
+  const m = u.match(/^https?:\/\/([^/?#]+)/i);
+  if (!m) return false; // pas une URL absolue http(s) (mailto:, tel:, relatif...)
+  const host = m[1].toLowerCase().replace(/:\d+$/, ""); // retire le port
+  return !(host === INTERNAL_DOMAIN || host.endsWith(`.${INTERNAL_DOMAIN}`));
+}
+
+/** Echappe les caracteres sensibles pour une valeur d'attribut HTML (href). */
+function escapeAttr(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 }
 
 // ---------------------------------------------------------------------------
@@ -364,7 +384,17 @@ function tokenizeParagraph(p: XmlElement, ctx: InlineContext): Token[] {
     const anchor = link.getAttribute("w:anchor");
     let url = rid ? ctx.rels.get(rid) ?? "" : "";
     if (!url && anchor) url = `#${anchor}`;
-    tokens.push({ kind: "literal", text: `[${inner}->${url}]` });
+
+    if (isExternalUrl(url)) {
+      // lien externe : ouverture dans un nouvel onglet (HTML brut)
+      tokens.push({
+        kind: "literal",
+        text: `<a href="${escapeAttr(url)}" class="spip_out" target="_blank" rel="noopener">${inner}</a>`,
+      });
+    } else {
+      // lien interne (diploweb.com, ancre, relatif) : raccourci SPIP classique
+      tokens.push({ kind: "literal", text: `[${inner}->${url}]` });
+    }
   };
 
   for (const child of childElements(p)) {
@@ -512,22 +542,16 @@ interface Block {
   text: string;
 }
 
-function countWords(s: string): number {
-  const m = s.trim().match(/\S+/g);
-  return m ? m.length : 0;
-}
-
 function isListParagraph(p: XmlElement, semantic: Semantic): boolean {
   if (semantic === "list") return true;
-  // puces/numerotation via numPr
+  // listes a puces / numerotees via numPr
   const pPr = firstDescendant(p, "w:pPr");
   if (pPr && childByName(pPr, "w:numPr")) return true;
   return false;
 }
 
 export async function convertDocxToSpip(
-  buffer: ArrayBuffer | Uint8Array,
-  options: ConvertOptions = {}
+  buffer: ArrayBuffer | Uint8Array
 ): Promise<ConvertResult> {
   const zip = await JSZip.loadAsync(buffer);
 
@@ -567,7 +591,6 @@ export async function convertDocxToSpip(
   const body = bodyList.item(0) as XmlElement;
 
   const blocks: Block[] = [];
-  let numCounter = 0;
 
   for (const node of childElements(body)) {
     if (node.nodeName === "w:tbl") {
@@ -631,18 +654,9 @@ export async function convertDocxToSpip(
         case "liencode":
           outText = text; // brut
           break;
-        default: {
-          // Normal : numerotation optionnelle
+        default:
+          // Normal
           outText = text;
-          if (
-            options.numeroterParagraphes &&
-            effSemantic === "normal" &&
-            countWords(text) > 5
-          ) {
-            numCounter += 1;
-            outText = `${numCounter}.  ${text}`;
-          }
-        }
       }
     }
 
