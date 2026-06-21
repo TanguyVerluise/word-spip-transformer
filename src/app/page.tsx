@@ -21,10 +21,25 @@ export default function Home() {
 
   const convert = useCallback(
     async (file: File) => {
-      setLoading(true);
-      setResult(null);
       setCopied(false);
       setFileName(file.name);
+
+      // Les anciens .doc (Word 97-2003) ne sont pas pris en charge :
+      // alerte immediate, sans envoi au serveur.
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith(".doc") && !lower.endsWith(".docx")) {
+        setLoading(false);
+        setResult({
+          error:
+            "Les fichiers .doc (ancien format Word) ne sont pas pris en charge. " +
+            "Ouvrez le document dans Word, faites « Fichier ▸ Enregistrer sous » et " +
+            "choisissez le format « Document Word (.docx) », puis redéposez le fichier .docx ici.",
+        });
+        return;
+      }
+
+      setLoading(true);
+      setResult(null);
       try {
         const fd = new FormData();
         fd.append("file", file);
@@ -127,6 +142,17 @@ export default function Home() {
             }}
           />
         </div>
+
+        {/* Note format .doc */}
+        <p className="mt-3 flex items-start gap-2 text-sm text-neutral-500">
+          <span aria-hidden>ℹ️</span>
+          <span>
+            Seul le format <span className="font-mono">.docx</span> est accepté. Pour un
+            ancien fichier <span className="font-mono">.doc</span>, ouvrez-le dans Word et
+            enregistrez-le d&apos;abord en <span className="font-mono">.docx</span>{" "}
+            (Fichier ▸ Enregistrer sous ▸ « Document Word (.docx) »).
+          </span>
+        </p>
 
         {/* Options */}
         <label className="mt-4 flex items-start gap-3 text-sm text-neutral-700 dark:text-neutral-300">
